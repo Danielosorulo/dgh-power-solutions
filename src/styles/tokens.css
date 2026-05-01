@@ -159,6 +159,17 @@ a { color: inherit; text-decoration: none; }
   font-size: 12px;
   letter-spacing: .02em;
   flex: 0 0 auto;
+  overflow: hidden;
+}
+.sb-mark-img {
+  background: transparent;
+  padding: 0;
+}
+.sb-mark-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 .sb-word {
   display: flex;

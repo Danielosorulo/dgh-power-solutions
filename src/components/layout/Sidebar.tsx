@@ -12,6 +12,7 @@ import {
   IcoHistory,
   IcoCopy,
 } from "../shared/Icons";
+import { LOGO_DGH_BASE64 } from "../../assets/logoBase64";
 
 interface NavItem {
   view: string;
@@ -50,7 +51,9 @@ export function Sidebar({ view, setView, currentFolio, duplicadosCount }: Sideba
   return (
     <aside className="sidebar">
       <div className="sb-brand">
-        <div className="sb-mark">DGH</div>
+        <div className="sb-mark sb-mark-img" aria-label="DGH Power Solutions">
+          <img src={LOGO_DGH_BASE64} alt="DGH" />
+        </div>
         <div className="sb-word">
           <b>Cotizador DGH</b>
           <span>DGH Power Solutions</span>

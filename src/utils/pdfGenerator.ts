@@ -9,7 +9,7 @@ import type { Quote } from "../types/quote";
 import { CATALOG_BLOCKS } from "../types/catalog";
 import { fmtUSD, fmtMXN, toMXN } from "./currencyUtils";
 import { calculateTotals, groupItemsByBloque } from "./quoteUtils";
-import { LOGO_IEF_BASE64 } from "../assets/logoBase64";
+import { LOGO_DGH_BASE64 } from "../assets/logoBase64";
 import { EMPRESA } from "../data/companyData";
 
 // Colores corporativos
@@ -83,7 +83,8 @@ export function generateQuotePDF(quote: Quote): void {
   // HEADER CON LOGO
   // ══════════════════════════════════════════════════════════
   try {
-    doc.addImage(LOGO_IEF_BASE64, "PNG", margin, y, 55, 18);
+    // Logo cuadrado (1:1) — DGH Power Solutions
+    doc.addImage(LOGO_DGH_BASE64, "PNG", margin, y, 22, 22);
   } catch {
     // Fallback text if logo fails
     doc.setFontSize(16);
