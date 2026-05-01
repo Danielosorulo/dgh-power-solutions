@@ -1,0 +1,243 @@
+// ═══════════════════════════════════════════════════════════════
+// Utilidades de Cotización — DGH Power Solutions (catálogo único)
+// ═══════════════════════════════════════════════════════════════
+
+import type { CatalogBlock, CatalogConcept } from "../types/catalog";
+import type { Quote, QuoteItem, QuoteTotals } from "../types/quote";
+import type { ECMSelection } from "../types/ecm";
+import { CATALOG_BLOCKS } from "../types/catalog";
+import { toMXN } from "./currencyUtils";
+
+/**
+ * Genera un folio secuencial para cotización.
+ */
+export function generateFolio(existingCount: number): string {
+  return `COT-${String(existingCount + 1).padStart(4, "0")}`;
+}
+
+/**
+ * Genera un ID único (UUID v4) para una entidad.
+ */
+export function generateId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+    bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 11)}`;
+}
+
+/** @deprecated Usa `generateId()`. */
+export function generateItemId(): string {
+  return generateId();
+}
+
+/** Fecha actual en formato `YYYY-MM-DD` (zona local). */
+export function todayISO(): string {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Crea un QuoteItem a partir de un concepto del catálogo.
+ */
+export function createQuoteItem(
+  concept: CatalogConcept,
+  options?: { autoGenerado?: boolean; origen?: "catalogo" | "ecm_auto"; nota?: string }
+): QuoteItem {
+  return {
+    id: generateId(),
+    conceptoId: concept.id,
+    codigo: concept.codigo,
+    descripcion: concept.descripcion,
+    bloque: concept.bloque,
+    unidad: concept.unidad,
+    cantidad: 1,
+    precioUnitario: concept.precioUnitario,
+    moneda: concept.moneda,
+    autoGenerado: options?.autoGenerado || false,
+    origen: options?.origen || "catalogo",
+    nota: options?.nota || "",
+  };
+}
+
+/**
+ * Crea un QuoteItem de ECM auto-insertado.
+ */
+export function createECMQuoteItem(
+  concept: CatalogConcept,
+  ecm: ECMSelection
+): QuoteItem {
+  return createQuoteItem(concept, {
+    autoGenerado: true,
+    origen: "ecm_auto",
+    nota: `Auto: ${ecm.modelo}, TC ${ecm.tcRatio}, TP ${ecm.tpRatio}, ${ecm.corriente} A`,
+  });
+}
+
+/**
+ * Calcula totales de una cotización por bloque CDC.
+ * Factor de utilidad se aplica como multiplicador transparente.
+ * Bloque "Equipos" se convierte de USD a MXN con `tipoCambio`.
+ */
+export function calculateTotals(quote: Quote): QuoteTotals {
+  const tc = quote.tipoCambio;
+  const factorMult = 1 + (quote.factorUtilidad ?? 0) / 100;
+  const byBloque: Record<CatalogBlock, number> = {
+    Equipos: 0,
+    Materiales: 0,
+    Servicios: 0,
+    "Mano de obra": 0,
+  };
+
+  quote.items.forEach((it) => {
+    byBloque[it.bloque] +=
+      toMXN(it.cantidad * it.precioUnitario, it.bloque, tc) * factorMult;
+  });
+
+  const subtotal = Object.values(byBloque).reduce((a, b) => a + b, 0);
+  const indirectos = subtotal * (quote.indirectosPct / 100);
+  const baseIva = subtotal + indirectos;
+  const iva = baseIva * (quote.ivaPct / 100);
+
+  return {
+    byBloque,
+    subtotal,
+    indirectos,
+    iva,
+    total: baseIva + iva,
+  };
+}
+
+/**
+ * Agrupa items por bloque.
+ */
+export function groupItemsByBloque(
+  items: QuoteItem[]
+): Record<string, QuoteItem[]> {
+  const groups: Record<string, QuoteItem[]> = {};
+  items.forEach((item) => {
+    const bucket = groups[item.bloque] ?? (groups[item.bloque] = []);
+    bucket.push(item);
+  });
+  return groups;
+}
+
+/**
+ * Exporta cotización a JSON estructurado.
+ */
+export function exportQuoteJSON(quote: Quote): string {
+  const totals = calculateTotals(quote);
+  const itemsByBloque = groupItemsByBloque(quote.items);
+
+  const data = {
+    proyecto: quote.proyecto,
+    cliente: quote.cliente,
+    tension_kv: quote.tension,
+    tipo_instalacion: quote.tipoInstalacion,
+    alcance: quote.alcance,
+    folio: quote.folio,
+    fecha: quote.fecha,
+    ecm: quote.ecm || null,
+    tipo_cambio: quote.tipoCambio,
+    moneda: "MXN",
+    bloques: {} as Record<string, unknown[]>,
+    resumen_economico: {
+      equipos_mxn: totals.byBloque.Equipos,
+      materiales_mxn: totals.byBloque.Materiales,
+      servicios_mxn: totals.byBloque.Servicios,
+      mano_de_obra_mxn: totals.byBloque["Mano de obra"],
+      subtotal_general_mxn: totals.subtotal,
+      indirectos_utilidad_mxn: totals.indirectos,
+      iva_mxn: totals.iva,
+      total_final_mxn: totals.total,
+    },
+    observaciones: quote.observaciones ? [quote.observaciones] : [],
+  };
+
+  CATALOG_BLOCKS.forEach((b) => {
+    const key = b === "Mano de obra" ? "mano_de_obra" : b.toLowerCase();
+    data.bloques[key] = (itemsByBloque[b] || []).map((it) => ({
+      codigo: it.codigo,
+      concepto: it.descripcion,
+      unidad: it.unidad,
+      cantidad: it.cantidad,
+      pu_original: it.precioUnitario,
+      moneda_pu: it.moneda,
+      importe_mxn: toMXN(it.cantidad * it.precioUnitario, it.bloque, quote.tipoCambio),
+      nota: it.nota || "",
+    }));
+  });
+
+  return JSON.stringify(data, null, 2);
+}
+
+/**
+ * Exporta cotización a CSV con BOM (compatible con Excel en español).
+ */
+export function exportQuoteCSV(quote: Quote): string {
+  const tc = quote.tipoCambio;
+  let csv =
+    "Bloque,Codigo,Concepto,Unidad,Cantidad,P.U.,Moneda P.U.,Importe MXN,Nota\n";
+
+  quote.items.forEach((it) => {
+    const importeMXN = toMXN(it.cantidad * it.precioUnitario, it.bloque, tc);
+    csv += `"${it.bloque}","${it.codigo}","${it.descripcion.replace(
+      /"/g,
+      '""'
+    )}","${it.unidad}",${it.cantidad},${it.precioUnitario},"${
+      it.moneda
+    }",${importeMXN.toFixed(2)},"${it.nota || ""}"\n`;
+  });
+
+  return "﻿" + csv;
+}
+
+/**
+ * Asegura que una cotización tenga todos los campos T&C (back-compat).
+ */
+export function ensureQuoteDefaults(quote: Quote): Quote {
+  return {
+    ...quote,
+    anticipoPct: quote.anticipoPct ?? 50,
+    finiquitoPct: quote.finiquitoPct ?? 50,
+    diasHabiles: quote.diasHabiles ?? 15,
+    vigenciaDias: quote.vigenciaDias ?? 30,
+  };
+}
+
+/**
+ * Valida que una cotización tenga datos mínimos correctos.
+ */
+export function validateQuote(quote: Quote): string[] {
+  const errors: string[] = [];
+  if (!quote.proyecto.trim()) errors.push("Falta nombre del proyecto");
+  if (quote.tipoCambio <= 0) errors.push("Tipo de cambio debe ser mayor a 0");
+  if (quote.indirectosPct < 0) errors.push("Indirectos no puede ser negativo");
+  if (quote.ivaPct < 0) errors.push("IVA no puede ser negativo");
+
+  const anticipo = quote.anticipoPct ?? 0;
+  const finiquito = quote.finiquitoPct ?? 0;
+  if (anticipo < 0 || anticipo > 100) errors.push("Anticipo debe ser entre 0% y 100%");
+  if (finiquito < 0 || finiquito > 100) errors.push("Finiquito debe ser entre 0% y 100%");
+  if (Math.abs(anticipo + finiquito - 100) > 0.01) {
+    errors.push("Anticipo + Finiquito deben sumar 100%");
+  }
+  if ((quote.diasHabiles ?? 0) <= 0) errors.push("Días hábiles debe ser mayor a 0");
+  if ((quote.vigenciaDias ?? 0) <= 0) errors.push("Vigencia debe ser mayor a 0");
+
+  quote.items.forEach((it) => {
+    if (it.cantidad < 0) errors.push(`Cantidad negativa en "${it.descripcion}"`);
+    if (it.precioUnitario < 0) errors.push(`Precio negativo en "${it.descripcion}"`);
+  });
+  return errors;
+}

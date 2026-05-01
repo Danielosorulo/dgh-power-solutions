@@ -1,0 +1,49 @@
+# ─── Dependencias ────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ─── Builds y outputs ────────────────────────────────────
+dist/
+dist-*/
+build/
+*.tsbuildinfo
+
+# ─── Mockup local (no se sube al repo) ───────────────────
+design-preview/
+
+# ─── Snippets locales de importación (no van al repo) ───
+importar-*.js
+finish-setup.sh
+
+# ─── Vite / Vitest ───────────────────────────────────────
+.vite/
+.vitest/
+vite.config.ts.timestamp-*.mjs
+vite.config.js.timestamp-*.mjs
+coverage/
+
+# ─── Vercel ──────────────────────────────────────────────
+.vercel
+
+# ─── Logs ────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── Editor / OS ─────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+Thumbs.db
+
+# ─── Variables de entorno ────────────────────────────────
+.env
+.env.local
+.env.*.local
