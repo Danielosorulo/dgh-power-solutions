@@ -161,14 +161,7 @@ function CDCPreviewContent({
         {quote.atencion && <div><strong>Atención:</strong> {quote.atencion}</div>}
         {quote.lugar && <div><strong>Ubicación:</strong> {quote.lugar}</div>}
         <div><strong>Tensión:</strong> {quote.tension}</div>
-        <div><strong>Instalación:</strong> {quote.tipoInstalacion}</div>
         <div><strong>Fecha:</strong> {quote.fecha}</div>
-        <div><strong>Tipo de Cambio:</strong> {quote.tipoCambio} MXN/USD</div>
-        {quote.ecm && (
-          <div>
-            <strong>ECM:</strong> {quote.ecm.modelo} | TC {quote.ecm.tcRatio} | TP {quote.ecm.tpRatio} | {quote.ecm.corriente} A
-          </div>
-        )}
         <div style={{ gridColumn: "1/-1" }}><strong>Alcance:</strong> {quote.alcance}</div>
       </div>
 

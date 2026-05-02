@@ -121,7 +121,6 @@ export function generateQuotePDF(quote: Quote): void {
 
   // Datos del proyecto: caja gris con altura dinámica.
   const hasAtencion = !!quote.atencion;
-  const hasEcm = !!quote.ecm;
   const hasLugar = !!quote.lugar;
 
   doc.setFontSize(10);
@@ -132,7 +131,6 @@ export function generateQuotePDF(quote: Quote): void {
   const labelW = 25;
   const halfW = contentW / 2;
   const cellMaxW = halfW - labelW - 4;
-  const fullMaxW = contentW - labelW - 8;
   const lineH = 4.5;
   const rowGap = 1.5;
   const padTop = 5;
@@ -146,13 +144,9 @@ export function generateQuotePDF(quote: Quote): void {
   const lugarLines = hasLugar
     ? doc.splitTextToSize(quote.lugar!, cellMaxW)
     : [];
-  const ecmText = hasEcm
-    ? `${quote.ecm!.modelo} | TC ${quote.ecm!.tcRatio} | TP ${quote.ecm!.tpRatio} | ${quote.ecm!.corriente} A`
-    : "";
-  const ecmLines = hasEcm ? doc.splitTextToSize(ecmText, fullMaxW) : [];
 
   // Layout: Fila 1 = Cliente / Proyecto, Fila 2 (opc) = Atención / Ubicación,
-  // Fila 3 = Tensión / Instalación, Fila 4 = Fecha / T.C., Fila 5 (opc) = ECM
+  // Fila 3 = Tensión / Fecha
   const row1H = Math.max(clienteLines.length, proyectoLines.length) * lineH;
   const row2H =
     hasAtencion || hasLugar
@@ -161,10 +155,8 @@ export function generateQuotePDF(quote: Quote): void {
           hasLugar ? lugarLines.length : 1
         ) * lineH + rowGap
       : 0;
-  const row3H = lineH + rowGap; // Tensión / Instalación
-  const row4H = lineH + rowGap; // Fecha / T.C.
-  const row5H = hasEcm ? ecmLines.length * lineH + rowGap : 0;
-  const boxH = padTop + row1H + row2H + row3H + row4H + row5H + padBottom;
+  const row3H = lineH + rowGap; // Tensión / Fecha
+  const boxH = padTop + row1H + row2H + row3H + padBottom;
 
   doc.setFillColor(248, 250, 252);
   doc.roundedRect(margin, y, contentW, boxH, 2, 2, "F");
@@ -204,32 +196,14 @@ export function generateQuotePDF(quote: Quote): void {
     textY += row1H;
   }
 
-  // Fila 3: Tensión / Instalación
+  // Fila 3: Tensión / Fecha
   textY += rowGap;
   doc.setFont("helvetica", "bold");
   doc.text("Tensión:", col1, textY);
-  doc.text("Instalación:", col2, textY);
+  doc.text("Fecha:", col2, textY);
   doc.setFont("helvetica", "normal");
   doc.text(quote.tension, col1 + labelW, textY);
-  doc.text(quote.tipoInstalacion, col2 + labelW, textY);
-
-  // Fila 4: Fecha / T.C.
-  textY += lineH + rowGap;
-  doc.setFont("helvetica", "bold");
-  doc.text("Fecha:", col1, textY);
-  doc.text("T.C.:", col2, textY);
-  doc.setFont("helvetica", "normal");
-  doc.text(quote.fecha, col1 + labelW, textY);
-  doc.text(`${quote.tipoCambio} MXN/USD`, col2 + labelW, textY);
-
-  // Fila 5 opcional: ECM (ocupa ancho completo)
-  if (hasEcm) {
-    textY += lineH + rowGap;
-    doc.setFont("helvetica", "bold");
-    doc.text("ECM:", col1, textY);
-    doc.setFont("helvetica", "normal");
-    doc.text(ecmLines, col1 + labelW, textY);
-  }
+  doc.text(quote.fecha, col2 + labelW, textY);
 
   y += boxH;
 
