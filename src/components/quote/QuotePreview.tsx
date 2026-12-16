@@ -154,12 +154,12 @@ function CDCPreviewContent({
           gap: 16,
           flexWrap: "wrap",
           marginBottom: 24,
-          borderBottom: "3px solid #1e293b",
+          borderBottom: "3px solid #F4B400",
           paddingBottom: 16,
         }}
       >
         <div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: "#1e293b" }}>{EMPRESA.nombre}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#08090B" }}>{EMPRESA.nombre}</div>
           {emisorLines().map((l) => (
             <div key={l} style={{ fontSize: 11, color: "#64748b", lineHeight: 1.5 }}>
               {l}
@@ -167,8 +167,8 @@ function CDCPreviewContent({
           ))}
         </div>
         <div style={{ textAlign: "right" }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: "#1e293b", margin: 0 }}>COTIZACIÓN</h1>
-          <div style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", fontFamily: "monospace" }}>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: "#08090B", margin: 0 }}>COTIZACIÓN</h1>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#08090B", fontFamily: "monospace" }}>
             {quote.folio}
           </div>
         </div>
@@ -214,7 +214,7 @@ function CDCPreviewContent({
                   return (
                     <tr key={it.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={tdStyle}>{idx + 1}</td>
-                      <td style={tdStyle}>{it.descripcion}{it.autoGenerado && <span style={{ marginLeft: 6, fontSize: 10, color: "#1e40af", fontWeight: 600 }}>[ECM]</span>}</td>
+                      <td style={tdStyle}>{it.descripcion}{it.autoGenerado && <span style={{ marginLeft: 6, fontSize: 10, color: "#9A6B00", fontWeight: 600 }}>[ECM]</span>}</td>
                       <td style={{ ...tdStyle, textAlign: "center" }}>{it.unidad}</td>
                       <td style={{ ...tdStyle, textAlign: "center" }}>{it.cantidad}</td>
                       <td style={{ ...tdStyle, textAlign: "right", fontFamily: "monospace" }}>
@@ -260,8 +260,8 @@ function CDCEconomicSummary({
   totals: ReturnType<typeof calculateTotals>;
 }) {
   return (
-    <div style={{ marginTop: 20, marginLeft: "auto", maxWidth: 460, border: "2px solid #1e293b", borderRadius: 12, overflow: "hidden" }}>
-      <div style={{ background: "#1e293b", color: "#fff", padding: "8px 16px", fontWeight: 700, fontSize: 14 }}>
+    <div style={{ marginTop: 20, marginLeft: "auto", maxWidth: 460, border: "2px solid #08090B", borderRadius: 12, overflow: "hidden" }}>
+      <div style={{ background: "#08090B", color: "#fff", padding: "8px 16px", fontWeight: 700, fontSize: 14 }}>
         RESUMEN ECONÓMICO (MXN) <span style={{ fontWeight: 400, fontSize: 11, opacity: 0.7 }}>T.C. {quote.tipoCambio}</span>
       </div>
       <div style={{ padding: "12px 16px" }}>
@@ -288,8 +288,8 @@ function CDCEconomicSummary({
             <span style={{ fontFamily: "monospace" }}>{fmtMXN(totals.iva)}</span>
           </div>
         )}
-        <div style={{ borderTop: "2px solid #1e293b", margin: "8px 0" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 18, fontWeight: 800, color: "#1e293b" }}>
+        <div style={{ borderTop: "2px solid #08090B", margin: "8px 0" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 18, fontWeight: 800, color: "#08090B" }}>
           <span>TOTAL FINAL</span>
           <span style={{ fontFamily: "monospace" }}>{fmtMXN(totals.total)}</span>
         </div>
@@ -301,8 +301,8 @@ function CDCEconomicSummary({
 function TermsAndConditions({ quote, totalAmount }: { quote: Quote; totalAmount: number }) {
   const terms = buildQuoteTerms(quote, totalAmount);
   return (
-    <div style={{ marginTop: 24, borderTop: "2px solid #2563eb", paddingTop: 16 }}>
-      <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 12 }}>
+    <div style={{ marginTop: 24, borderTop: "2px solid #F4B400", paddingTop: 16 }}>
+      <h3 style={{ fontSize: 16, fontWeight: 700, color: "#08090B", marginBottom: 12 }}>
         TÉRMINOS Y CONDICIONES
       </h3>
       <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.6 }}>

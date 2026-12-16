@@ -15,7 +15,7 @@ export const CATALOG_BLOCKS: CatalogBlock[] = [
 ];
 
 export const BLOCK_COLORS: Record<CatalogBlock, string> = {
-  Equipos: "#2563eb",
+  Equipos: "#3A3F48",
   Materiales: "#059669",
   Servicios: "#d97706",
   "Mano de obra": "#dc2626",

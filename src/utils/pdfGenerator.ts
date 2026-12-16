@@ -13,16 +13,18 @@ import { LOGO_DGH_BASE64 } from "../assets/logoBase64";
 import { EMPRESA, emisorLines } from "../data/companyData";
 
 // Colores corporativos
-const COLOR_DARK = "#1e293b";
-const COLOR_BLUE = "#2563eb";
-const COLOR_GRAY = "#64748b";
+// Marca DGH (igual que dghpowersolutions.com): negro ink + ámbar.
+const COLOR_DARK = "#08090B";
+const COLOR_AMBER = "#F4B400";
+const COLOR_GRAY = "#5A6069";
 
 // Colores por bloque
+// Encabezados de tabla en negro de la marca (antes un color por bloque).
 const BLOCK_HEADER_COLORS: Record<string, [number, number, number]> = {
-  Equipos: [30, 64, 175],
-  Materiales: [5, 150, 105],
-  Servicios: [217, 119, 6],
-  "Mano de obra": [147, 51, 234],
+  Equipos: [21, 23, 27],
+  Materiales: [21, 23, 27],
+  Servicios: [21, 23, 27],
+  "Mano de obra": [21, 23, 27],
 };
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -70,7 +72,7 @@ export function generateQuotePDF(quote: Quote): void {
     // Fallback text if logo fails
     doc.setFontSize(16);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(30, 41, 59);
+    doc.setTextColor(8, 9, 11);
     doc.text("DGH", margin, y + 12);
   }
 
@@ -99,9 +101,9 @@ export function generateQuotePDF(quote: Quote): void {
 
   y += 22;
 
-  // Línea separadora
-  doc.setDrawColor(...hexToRgb(COLOR_DARK));
-  doc.setLineWidth(0.8);
+  // Línea separadora en ámbar de la marca
+  doc.setDrawColor(...hexToRgb(COLOR_AMBER));
+  doc.setLineWidth(1.2);
   doc.line(margin, y, pageW - margin, y);
   y += 2;
 
@@ -154,7 +156,7 @@ export function generateQuotePDF(quote: Quote): void {
   const row3H = lineH + rowGap; // Tensión / Fecha
   const boxH = padTop + row1H + row2H + row3H + padBottom;
 
-  doc.setFillColor(248, 250, 252);
+  doc.setFillColor(246, 246, 247);
   doc.roundedRect(margin, y, contentW, boxH, 2, 2, "F");
 
   doc.setTextColor(...hexToRgb(COLOR_DARK));
@@ -282,16 +284,16 @@ export function generateQuotePDF(quote: Quote): void {
       styles: {
         fontSize: 8,
         cellPadding: 2,
-        lineColor: [226, 232, 240],
+        lineColor: [228, 230, 234],
         lineWidth: 0.2,
       },
       alternateRowStyles: {
-        fillColor: [248, 250, 252],
+        fillColor: [248, 248, 249],
       },
       didParseCell: (data) => {
         // Style the last row (subtotal) differently
         if (data.row.index === tableBody.length - 1) {
-          data.cell.styles.fillColor = [241, 245, 249];
+          data.cell.styles.fillColor = [255, 247, 219];
           data.cell.styles.fontStyle = "bold";
         }
       },
@@ -303,7 +305,7 @@ export function generateQuotePDF(quote: Quote): void {
   // ══════════════════════════════════════════════════════════
   // RESUMEN ECONÓMICO (4 bloques + Subtotal General + Indirectos + IVA + TOTAL)
   // ══════════════════════════════════════════════════════════
-  checkPageBreak(55);
+  checkPageBreak(82); // alto completo del resumen, para no chocar con el pie
 
   const summaryX = pageW - margin - 90;
   const summaryW = 90;
@@ -332,7 +334,7 @@ export function generateQuotePDF(quote: Quote): void {
 
   // Línea separadora
   y += 1;
-  doc.setDrawColor(226, 232, 240);
+  doc.setDrawColor(228, 230, 234);
   doc.line(summaryX + 2, y, summaryX + summaryW - 2, y);
   y += 5;
 
@@ -371,10 +373,10 @@ export function generateQuotePDF(quote: Quote): void {
     y += 6;
   }
 
-  // Línea doble
+  // Línea antes del total, en ámbar
   y += 1;
-  doc.setDrawColor(...hexToRgb(COLOR_DARK));
-  doc.setLineWidth(0.8);
+  doc.setDrawColor(...hexToRgb(COLOR_AMBER));
+  doc.setLineWidth(1);
   doc.line(summaryX + 2, y, summaryX + summaryW - 2, y);
   y += 6;
 
@@ -393,7 +395,7 @@ export function generateQuotePDF(quote: Quote): void {
   // ══════════════════════════════════════════════════════════
   checkPageBreak(50);
 
-  doc.setDrawColor(...hexToRgb(COLOR_BLUE));
+  doc.setDrawColor(...hexToRgb(COLOR_AMBER));
   doc.setLineWidth(0.6);
   doc.line(margin, y, pageW - margin, y);
   y += 6;
@@ -429,11 +431,11 @@ export function generateQuotePDF(quote: Quote): void {
   if (quote.observaciones) {
     checkPageBreak(20);
     y += 2;
-    doc.setFillColor(255, 251, 235);
+    doc.setFillColor(255, 250, 235);
     const obsLines = doc.splitTextToSize(quote.observaciones, contentW - 12);
     const obsH = obsLines.length * 4 + 10;
     doc.roundedRect(margin, y, contentW, obsH, 2, 2, "F");
-    doc.setDrawColor(253, 230, 138);
+    doc.setDrawColor(251, 231, 161);
     doc.roundedRect(margin, y, contentW, obsH, 2, 2, "S");
 
     doc.setFont("helvetica", "bold");
