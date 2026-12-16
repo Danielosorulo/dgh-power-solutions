@@ -6,10 +6,63 @@ import type { CatalogBlock, CatalogConcept } from "../types/catalog";
 import type { Quote, QuoteItem, QuoteTotals } from "../types/quote";
 import type { ECMSelection } from "../types/ecm";
 import { CATALOG_BLOCKS } from "../types/catalog";
-import { toMXN } from "./currencyUtils";
+import { toMXN, fmtMXN } from "./currencyUtils";
+
+// ─── Folios ────────────────────────────────────────────────────
+// Formato nuevo: DGH-AAAA-NNNN (consecutivo por año).
+// Antes el folio era COT-NNNN = número de cotizaciones guardadas + 1, así
+// que al borrar una se repetía un folio ya enviado. Ahora el consecutivo
+// sale del mayor folio del año ya usado (en cotizaciones existentes y en
+// un contador que nunca baja), por lo que borrar no libera folios.
+// Los folios COT-NNNN existentes se conservan tal cual.
+
+export const FOLIO_PREFIX = "DGH";
+const FOLIO_RE = /^DGH-(\d{4})-(\d+)$/;
+
+/** Extrae {anio, numero} de un folio DGH-AAAA-NNNN, o null. */
+export function parseFolio(folio: string): { anio: number; numero: number } | null {
+  const m = FOLIO_RE.exec(folio.trim());
+  if (!m) return null;
+  return { anio: Number(m[1]), numero: Number(m[2]) };
+}
+
+export function formatFolio(anio: number, numero: number): string {
+  return `${FOLIO_PREFIX}-${anio}-${String(numero).padStart(4, "0")}`;
+}
+
+/** Contador persistido: último número usado por año. */
+export type FolioCounter = Record<string, number>;
 
 /**
- * Genera un folio secuencial para cotización.
+ * Calcula el siguiente folio para el año dado.
+ * @param existingFolios folios de las cotizaciones guardadas
+ * @param counter último número usado por año (nunca baja al borrar)
+ */
+export function nextFolio(
+  existingFolios: string[],
+  counter: FolioCounter = {},
+  anio: number = new Date().getFullYear()
+): string {
+  let max = counter[String(anio)] ?? 0;
+  for (const f of existingFolios) {
+    const p = parseFolio(f);
+    if (p && p.anio === anio && p.numero > max) max = p.numero;
+  }
+  return formatFolio(anio, max + 1);
+}
+
+/** Registra en el contador un folio ya usado (si es mayor al guardado). */
+export function bumpFolioCounter(counter: FolioCounter, folio: string): FolioCounter {
+  const p = parseFolio(folio);
+  if (!p) return counter;
+  const key = String(p.anio);
+  if ((counter[key] ?? 0) >= p.numero) return counter;
+  return { ...counter, [key]: p.numero };
+}
+
+/**
+ * @deprecated Formato anterior COT-NNNN. Se mantiene solo como
+ * referencia; usa `nextFolio()`.
  */
 export function generateFolio(existingCount: number): string {
   return `COT-${String(existingCount + 1).padStart(4, "0")}`;
@@ -87,7 +140,7 @@ export function createECMQuoteItem(
 /**
  * Calcula totales de una cotización por bloque CDC.
  * Factor de utilidad se aplica como multiplicador transparente.
- * Bloque "Equipos" se convierte de USD a MXN con `tipoCambio`.
+ * Cada partida se convierte a MXN según SU moneda (USD × tipoCambio).
  */
 export function calculateTotals(quote: Quote): QuoteTotals {
   const tc = quote.tipoCambio;
@@ -101,7 +154,7 @@ export function calculateTotals(quote: Quote): QuoteTotals {
 
   quote.items.forEach((it) => {
     byBloque[it.bloque] +=
-      toMXN(it.cantidad * it.precioUnitario, it.bloque, tc) * factorMult;
+      toMXN(it.cantidad * it.precioUnitario, it.moneda, tc) * factorMult;
   });
 
   const subtotal = Object.values(byBloque).reduce((a, b) => a + b, 0);
@@ -173,7 +226,7 @@ export function exportQuoteJSON(quote: Quote): string {
       cantidad: it.cantidad,
       pu_original: it.precioUnitario,
       moneda_pu: it.moneda,
-      importe_mxn: toMXN(it.cantidad * it.precioUnitario, it.bloque, quote.tipoCambio),
+      importe_mxn: toMXN(it.cantidad * it.precioUnitario, it.moneda, quote.tipoCambio),
       nota: it.nota || "",
     }));
   });
@@ -182,7 +235,18 @@ export function exportQuoteJSON(quote: Quote): string {
 }
 
 /**
+ * Escapa un valor para CSV: siempre entre comillas y comillas internas dobladas.
+ * Si un texto empieza con = + @ (fórmula de Excel) se antepone un apóstrofo.
+ */
+export function csvCell(value: unknown): string {
+  let str = value === null || value === undefined ? "" : String(value);
+  if (typeof value === "string" && /^[=+@\t\r]/.test(str)) str = "'" + str;
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+/**
  * Exporta cotización a CSV con BOM (compatible con Excel en español).
+ * Todos los campos de texto se escapan (antes la nota podía romper columnas).
  */
 export function exportQuoteCSV(quote: Quote): string {
   const tc = quote.tipoCambio;
@@ -190,16 +254,69 @@ export function exportQuoteCSV(quote: Quote): string {
     "Bloque,Codigo,Concepto,Unidad,Cantidad,P.U.,Moneda P.U.,Importe MXN,Nota\n";
 
   quote.items.forEach((it) => {
-    const importeMXN = toMXN(it.cantidad * it.precioUnitario, it.bloque, tc);
-    csv += `"${it.bloque}","${it.codigo}","${it.descripcion.replace(
-      /"/g,
-      '""'
-    )}","${it.unidad}",${it.cantidad},${it.precioUnitario},"${
-      it.moneda
-    }",${importeMXN.toFixed(2)},"${it.nota || ""}"\n`;
+    const importeMXN = toMXN(it.cantidad * it.precioUnitario, it.moneda, tc);
+    csv +=
+      [
+        csvCell(it.bloque),
+        csvCell(it.codigo),
+        csvCell(it.descripcion),
+        csvCell(it.unidad),
+        it.cantidad,
+        it.precioUnitario,
+        csvCell(it.moneda),
+        importeMXN.toFixed(2),
+        csvCell(it.nota || ""),
+      ].join(",") + "\n";
   });
 
-  return "﻿" + csv;
+  return "\uFEFF" + csv;
+}
+
+/** ¿La cotización tiene partidas en dólares? */
+export function hasUSDItems(quote: Quote): boolean {
+  return quote.items.some((it) => it.moneda === "USD");
+}
+
+export interface QuoteTerm {
+  title: string;
+  text: string;
+}
+
+/**
+ * Términos y condiciones que se imprimen en la vista previa y en el PDF
+ * (una sola fuente para que no se desalineen).
+ */
+export function buildQuoteTerms(quote: Quote, totalFinal: number): QuoteTerm[] {
+  const anticipoPct = quote.anticipoPct ?? 50;
+  const finiquitoPct = quote.finiquitoPct ?? 50;
+  const diasHabiles = quote.diasHabiles ?? 15;
+  const vigenciaDias = quote.vigenciaDias ?? 30;
+  const anticipo = totalFinal * (anticipoPct / 100);
+  const finiquito = totalFinal * (finiquitoPct / 100);
+
+  const terms: QuoteTerm[] = [
+    {
+      title: "Condiciones de Pago",
+      text: `${anticipoPct}% de anticipo (${fmtMXN(anticipo)}) al inicio de los trabajos y ${finiquitoPct}% de finiquito (${fmtMXN(finiquito)}) contra entrega de los trabajos terminados.`,
+    },
+    {
+      title: "Tiempo de Ejecución",
+      text: `El plazo estimado para la ejecución del proyecto es de ${diasHabiles} días hábiles a partir de la recepción del anticipo y la autorización formal para inicio de obra.`,
+    },
+    {
+      title: "Vigencia de la Cotización",
+      text: `La presente cotización tiene una vigencia de ${vigenciaDias} días naturales a partir de la fecha de emisión (${quote.fecha}). Transcurrido este plazo, los precios están sujetos a revisión.`,
+    },
+  ];
+
+  if (hasUSDItems(quote)) {
+    terms.push({
+      title: "Tipo de Cambio",
+      text: `Los conceptos cotizados en dólares se convirtieron a pesos con un tipo de cambio de $${quote.tipoCambio.toFixed(4)} MXN por dólar. El importe en pesos de esos conceptos se ajustará al tipo de cambio FIX publicado por el Banco de México en la fecha de pago.`,
+    });
+  }
+
+  return terms;
 }
 
 /**

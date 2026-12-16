@@ -29,7 +29,7 @@ const NAV: NavItem[] = [
   { view: "quote-preview", label: "Vista previa", Icon: IcoEye, group: "cotizaciones" },
   { view: "catalog", label: "Catálogo", Icon: IcoBolt, group: "catalogos" },
   { view: "history", label: "Histórico", Icon: IcoHistory, group: "herramientas" },
-  { view: "dedup", label: "Duplicados", Icon: IcoCopy, group: "herramientas" },
+  { view: "backup", label: "Respaldo", Icon: IcoCopy, group: "herramientas" },
 ];
 
 const GROUP_LABEL: Record<NavItem["group"], string> = {
@@ -42,10 +42,9 @@ interface SidebarProps {
   view: string;
   setView: (v: string) => void;
   currentFolio?: string;
-  duplicadosCount?: number;
 }
 
-export function Sidebar({ view, setView, currentFolio, duplicadosCount }: SidebarProps) {
+export function Sidebar({ view, setView, currentFolio }: SidebarProps) {
   const groups: NavItem["group"][] = ["cotizaciones", "catalogos", "herramientas"];
 
   return (
@@ -70,12 +69,7 @@ export function Sidebar({ view, setView, currentFolio, duplicadosCount }: Sideba
               const isPreview = n.view === "quote-preview";
               // El editor / preview solo tienen sentido si hay folio activo.
               const disabled = (isEditor || isPreview) && !currentFolio;
-              const badge =
-                n.view === "dedup" && duplicadosCount && duplicadosCount > 0
-                  ? duplicadosCount
-                  : isEditor && currentFolio
-                  ? currentFolio
-                  : undefined;
+              const badge = isEditor && currentFolio ? currentFolio : undefined;
 
               return (
                 <button
@@ -101,7 +95,7 @@ export function Sidebar({ view, setView, currentFolio, duplicadosCount }: Sideba
         <div className="sb-avatar">DG</div>
         <div className="sb-user">
           <b>Daniel García</b>
-          <span>Coord. de Cotizaciones</span>
+          <span>DGH Power Solutions</span>
         </div>
       </div>
     </aside>

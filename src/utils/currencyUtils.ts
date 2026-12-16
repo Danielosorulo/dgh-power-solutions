@@ -39,16 +39,18 @@ export function fmtCurrency(amount: number, moneda: CurrencyCode): string {
 }
 
 /**
- * Convierte un monto a MXN según el bloque
- * - Equipos: amount × tipoCambio (porque el PU está en USD)
- * - Todo lo demás: amount sin conversión (ya en MXN)
+ * Convierte un monto a MXN según la MONEDA del concepto (no su bloque).
+ * - USD: amount × tipoCambio
+ * - MXN: amount sin conversión
+ * Antes dependía del bloque ("Equipos" = USD); eso sumaba como pesos
+ * cualquier material capturado en dólares.
  */
 export function toMXN(
   amount: number,
-  bloque: CatalogBlock,
+  moneda: CurrencyCode,
   tipoCambio: number
 ): number {
-  return bloque === "Equipos" ? amount * tipoCambio : amount;
+  return moneda === "USD" ? amount * tipoCambio : amount;
 }
 
 /**
@@ -70,6 +72,57 @@ export function bloqueMoneda(bloque: CatalogBlock): CurrencyCode {
 }
 
 /**
- * Tipo de cambio por defecto
+ * Tipo de cambio por defecto (solo si nunca se ha capturado uno).
+ * El formulario de nueva cotización recuerda el último tipo de cambio
+ * usado y puede traer el FIX de Banxico desde /api/tipo-cambio.
  */
 export const DEFAULT_TIPO_CAMBIO = 17.5;
+
+const LAST_TC_KEY = "cotizador-dgh-ultimo-tc";
+
+/** Último tipo de cambio usado en este navegador (o el valor por defecto). */
+export function getLastTipoCambio(): number {
+  try {
+    const raw = localStorage.getItem(LAST_TC_KEY);
+    const n = raw ? parseFloat(raw) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : DEFAULT_TIPO_CAMBIO;
+  } catch {
+    return DEFAULT_TIPO_CAMBIO;
+  }
+}
+
+export function setLastTipoCambio(tc: number): void {
+  if (!Number.isFinite(tc) || tc <= 0) return;
+  try {
+    localStorage.setItem(LAST_TC_KEY, String(tc));
+  } catch {
+    // sin almacenamiento disponible: no pasa nada
+  }
+}
+
+export interface FixBanxico {
+  tipoCambio: number;
+  /** Fecha de publicación tal como la da Banxico (dd/mm/aaaa). */
+  fecha: string;
+}
+
+/**
+ * Consulta el tipo de cambio FIX de Banxico a través de la función
+ * serverless /api/tipo-cambio (requiere BANXICO_TOKEN en Vercel).
+ * Lanza un Error con mensaje en español si no está disponible.
+ */
+export async function fetchFixBanxico(): Promise<FixBanxico> {
+  let res: Response;
+  try {
+    res = await fetch("/api/tipo-cambio", { headers: { Accept: "application/json" } });
+  } catch {
+    throw new Error("No hay conexión para consultar a Banxico.");
+  }
+  const body = (await res.json().catch(() => null)) as
+    | { tipoCambio?: number; fecha?: string; error?: string }
+    | null;
+  if (!res.ok || !body || typeof body.tipoCambio !== "number") {
+    throw new Error(body?.error || "No se pudo obtener el tipo de cambio de Banxico.");
+  }
+  return { tipoCambio: body.tipoCambio, fecha: body.fecha ?? "" };
+}

@@ -92,10 +92,17 @@ export function QuoteItemsTable({
                           onChange={(e) =>
                             onUpdateItem(it.id, "precioUnitario", parseNonNegative(e.target.value))
                           }
+                          aria-label={`Precio unitario en ${it.moneda}`}
                         />
+                        <span
+                          className="mono"
+                          style={{ marginLeft: 6, fontSize: 11, color: "var(--fg-3)" }}
+                        >
+                          {it.moneda}
+                        </span>
                       </td>
                       <td className="num mono" style={{ fontWeight: 500 }}>
-                        {fmtMXN(toMXN(it.cantidad * it.precioUnitario, it.bloque, tipoCambio)).replace(" MXN", "")}
+                        {fmtMXN(toMXN(it.cantidad * it.precioUnitario, it.moneda, tipoCambio)).replace(" MXN", "")}
                       </td>
                       <td>
                         <button

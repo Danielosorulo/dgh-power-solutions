@@ -99,6 +99,7 @@ export function QuoteEditor({
         {/* Tab: Agregar */}
         {tab === "add" && (
           <div
+            className="add-grid"
             style={{
               display: "grid",
               gridTemplateColumns: "1fr 360px",

@@ -133,3 +133,65 @@ export function countByBloque(
   });
   return counts;
 }
+
+// ─── Persistencia del catálogo ──────────────────────────────────
+
+/** Forma guardada en localStorage. */
+export interface StoredCatalog {
+  concepts: CatalogConcept[];
+  /** IDs de conceptos base que el usuario borró (no se vuelven a agregar). */
+  removedIds: string[];
+  /** true en cuanto el usuario cambió algo; si es false se usa el catálogo base. */
+  customized: boolean;
+}
+
+const BLOCKS: CatalogBlock[] = ["Equipos", "Materiales", "Servicios", "Mano de obra"];
+
+/** Valida un concepto leído de almacenamiento o de un archivo importado. */
+export function isValidConcept(v: unknown): v is CatalogConcept {
+  if (!v || typeof v !== "object") return false;
+  const c = v as Record<string, unknown>;
+  return (
+    typeof c.id === "string" &&
+    c.id.length > 0 &&
+    typeof c.descripcion === "string" &&
+    typeof c.unidad === "string" &&
+    typeof c.precioUnitario === "number" &&
+    Number.isFinite(c.precioUnitario) &&
+    (c.moneda === "USD" || c.moneda === "MXN") &&
+    BLOCKS.includes(c.bloque as CatalogBlock)
+  );
+}
+
+export function isValidCatalogState(v: unknown): boolean {
+  if (!v || typeof v !== "object") return false;
+  const s = v as Record<string, unknown>;
+  return (
+    Array.isArray(s.concepts) &&
+    s.concepts.every(isValidConcept) &&
+    Array.isArray(s.removedIds) &&
+    typeof s.customized === "boolean"
+  );
+}
+
+/**
+ * Une el catálogo guardado con el catálogo base del código:
+ * - Si nunca se personalizó, se usa el base tal cual.
+ * - Si sí, se respeta lo guardado y se agregan al final los conceptos base
+ *   nuevos que no estén guardados ni hayan sido borrados a propósito.
+ */
+export function mergeCatalogWithBase(
+  stored: StoredCatalog,
+  base: CatalogConcept[]
+): StoredCatalog {
+  if (!stored.customized) {
+    return { concepts: base, removedIds: [], customized: false };
+  }
+  const present = new Set(stored.concepts.map((c) => c.id));
+  const removed = new Set(stored.removedIds);
+  const nuevos = base.filter((b) => !present.has(b.id) && !removed.has(b.id));
+  return {
+    ...stored,
+    concepts: nuevos.length ? [...stored.concepts, ...nuevos] : stored.concepts,
+  };
+}

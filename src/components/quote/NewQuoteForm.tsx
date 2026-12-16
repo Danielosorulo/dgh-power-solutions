@@ -12,7 +12,7 @@ import { useState } from "react";
 import type { TensionUI, TipoInstalacion } from "../../types/catalog";
 import type { QuoteFormData } from "../../types/quote";
 import { useECMSelection } from "../../hooks/useECMSelection";
-import { DEFAULT_TIPO_CAMBIO } from "../../utils/currencyUtils";
+import { getLastTipoCambio, fetchFixBanxico } from "../../utils/currencyUtils";
 import {
   parsePercent,
   parseNonNegative,
@@ -32,7 +32,7 @@ export function NewQuoteForm({ onCreateQuote, onCancel }: NewQuoteFormProps) {
     tension: "23 kV" as TensionUI,
     tipoInstalacion: "Subterránea" as TipoInstalacion,
     kva: "",
-    tipoCambio: DEFAULT_TIPO_CAMBIO,
+    tipoCambio: getLastTipoCambio(),
     alcance: "Normalización completa de centro de carga",
     anticipoPct: 50,
     finiquitoPct: 50,
@@ -45,6 +45,27 @@ export function NewQuoteForm({ onCreateQuote, onCancel }: NewQuoteFormProps) {
 
   const upd = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
     setForm((prev) => ({ ...prev, [k]: v }));
+
+  // Tipo de cambio FIX de Banxico (vía /api/tipo-cambio)
+  const [tcStatus, setTcStatus] = useState<{ loading: boolean; note: string; error: boolean }>({
+    loading: false,
+    note: "",
+    error: false,
+  });
+  const traerFix = async () => {
+    setTcStatus({ loading: true, note: "", error: false });
+    try {
+      const fix = await fetchFixBanxico();
+      upd("tipoCambio", fix.tipoCambio);
+      setTcStatus({
+        loading: false,
+        note: `FIX de Banxico${fix.fecha ? ` del ${fix.fecha}` : ""}: ${fix.tipoCambio}`,
+        error: false,
+      });
+    } catch (e) {
+      setTcStatus({ loading: false, note: (e as Error).message, error: true });
+    }
+  };
 
   const { ecmSelection, ecmError } = useECMSelection({
     kva: form.kva,
@@ -156,15 +177,35 @@ export function NewQuoteForm({ onCreateQuote, onCancel }: NewQuoteFormProps) {
           >
             <Field
               label="Tipo de cambio"
-              hint="USD → MXN para el bloque de equipos."
+              hint={
+                (!tcStatus.error && tcStatus.note) ||
+                "MXN por dólar para los conceptos en USD. Se recuerda el último que usaste."
+              }
             >
-              <input
-                type="number"
-                step="0.01"
-                className="input"
-                value={form.tipoCambio}
-                onChange={(e) => upd("tipoCambio", parseNonNegative(e.target.value))}
-              />
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="number"
+                  step="0.0001"
+                  className="input"
+                  style={{ flex: 1, minWidth: 0 }}
+                  value={form.tipoCambio}
+                  onChange={(e) => upd("tipoCambio", parseNonNegative(e.target.value))}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={traerFix}
+                  disabled={tcStatus.loading}
+                  title="Traer el tipo de cambio FIX publicado hoy por Banxico"
+                >
+                  {tcStatus.loading ? "Consultando…" : "FIX Banxico"}
+                </button>
+              </div>
+              {tcStatus.error && (
+                <div role="alert" style={{ fontSize: 11.5, color: "var(--error)", marginTop: 4 }}>
+                  {tcStatus.note}
+                </div>
+              )}
             </Field>
             <Field
               label="Factor de utilidad %"

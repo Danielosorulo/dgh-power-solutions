@@ -6,8 +6,15 @@
 import { useState, useCallback, useEffect } from "react";
 import type { Quote, QuoteFormData } from "./types/quote";
 import { useCatalog } from "./hooks/useCatalog";
-import { generateFolio, generateId, todayISO, createECMQuoteItem } from "./utils/quoteUtils";
-import { DEFAULT_TIPO_CAMBIO } from "./utils/currencyUtils";
+import {
+  nextFolio,
+  bumpFolioCounter,
+  generateId,
+  todayISO,
+  createECMQuoteItem,
+  type FolioCounter,
+} from "./utils/quoteUtils";
+import { DEFAULT_TIPO_CAMBIO, setLastTipoCambio } from "./utils/currencyUtils";
 import { loadStorage, saveStorage } from "./utils/storage";
 
 // Components
@@ -19,7 +26,7 @@ import { NewQuoteForm } from "./components/quote/NewQuoteForm";
 import { QuoteEditor } from "./components/quote/QuoteEditor";
 import { QuotePreview } from "./components/quote/QuotePreview";
 import { QuoteHistory } from "./components/history/QuoteHistory";
-import { DedupReportPage } from "./components/dedup/DedupReportPage";
+import { BackupPage } from "./components/backup/BackupPage";
 import { StorageToast } from "./components/shared/StorageToast";
 import { useTheme } from "./hooks/useTheme";
 
@@ -28,6 +35,10 @@ const QUOTES_VERSION = 1;
 const QUOTES_KEY = "cotizador-dgh-quotes";
 
 const QUOTES_MIGRATIONS = {} as const;
+
+// Contador de folios: último número usado por año. Nunca baja al borrar.
+const FOLIOS_VERSION = 1;
+const FOLIOS_KEY = "cotizador-dgh-folios";
 
 export default function App() {
   const [view, setView] = useState("dashboard");
@@ -39,6 +50,16 @@ export default function App() {
     })
   );
   const [currentQuote, setCurrentQuote] = useState<Quote | null>(null);
+  const [folioCounter, setFolioCounter] = useState<FolioCounter>(() =>
+    loadStorage<FolioCounter>(FOLIOS_KEY, {}, {
+      version: FOLIOS_VERSION,
+      validate: (v) => !!v && typeof v === "object" && !Array.isArray(v),
+    })
+  );
+
+  useEffect(() => {
+    saveStorage(FOLIOS_KEY, folioCounter, { version: FOLIOS_VERSION });
+  }, [folioCounter]);
 
   // Persistencia: si falla (cuota llena, modo privado), `saveStorage`
   // emite un evento que `<StorageToast />` recoge y muestra al usuario.
@@ -48,20 +69,28 @@ export default function App() {
 
   const {
     catalog,
+    customized: catalogCustomized,
     stats,
     updateConcept,
     toggleActive,
     addConcept,
     removeConcept,
+    replaceCatalog,
+    resetToBase,
     findById,
   } = useCatalog();
+
+  const newFolio = useCallback(
+    () => nextFolio(quotes.map((q) => q.folio), folioCounter),
+    [quotes, folioCounter]
+  );
 
   // ── Crear cotización ────────────────────────────────────
   const createQuote = useCallback(
     (data: QuoteFormData) => {
       const newQ: Quote = {
         id: generateId(),
-        folio: generateFolio(quotes.length),
+        folio: newFolio(),
         cliente: data.cliente,
         proyecto: data.proyecto,
         tension: data.tension,
@@ -84,6 +113,8 @@ export default function App() {
         factorUtilidad: data.factorUtilidad ?? 30,
       };
 
+      setLastTipoCambio(newQ.tipoCambio);
+
       // Auto-insertar ECM si hay concepto disponible en catálogo
       if (data.ecm && data.ecm.catalogConceptId) {
         const concept = findById(data.ecm.catalogConceptId);
@@ -95,11 +126,12 @@ export default function App() {
       setCurrentQuote(newQ);
       setView("quote-edit");
     },
-    [quotes.length, findById]
+    [newFolio, findById]
   );
 
   // ── Guardar cotización ──────────────────────────────────
   const saveQuote = useCallback((q: Quote) => {
+    setFolioCounter((prev) => bumpFolioCounter(prev, q.folio));
     setQuotes((prev) => {
       const idx = prev.findIndex((x) => x.id === q.id);
       if (idx >= 0) {
@@ -119,7 +151,7 @@ export default function App() {
       const dup: Quote = {
         ...q,
         id: generateId(),
-        folio: generateFolio(quotes.length),
+        folio: newFolio(),
         fecha: todayISO(),
         items: q.items.map((it) => ({
           ...it,
@@ -129,7 +161,7 @@ export default function App() {
       setCurrentQuote(dup);
       setView("quote-edit");
     },
-    [quotes.length]
+    [newFolio]
   );
 
   // ── Eliminar cotización ─────────────────────────────────
@@ -149,7 +181,7 @@ export default function App() {
     "quote-preview": { crumbs: ["Cotizador DGH", "Cotizaciones", currentQuote?.folio || "—", "Vista previa"] },
     catalog: { crumbs: ["Cotizador DGH", "Catálogo"] },
     history: { crumbs: ["Cotizador DGH", "Histórico"] },
-    dedup: { crumbs: ["Cotizador DGH", "Herramientas", "Duplicados"] },
+    backup: { crumbs: ["Cotizador DGH", "Herramientas", "Respaldo"] },
   };
   const tb = tbConfig[view] ?? { crumbs: ["Cotizador DGH"] };
 
@@ -234,7 +266,18 @@ export default function App() {
           />
         )}
 
-        {view === "dedup" && <DedupReportPage />}
+        {view === "backup" && (
+          <BackupPage
+            quotes={quotes}
+            setQuotes={setQuotes}
+            catalog={catalog}
+            catalogCustomized={catalogCustomized}
+            replaceCatalog={replaceCatalog}
+            resetCatalog={resetToBase}
+            folioCounter={folioCounter}
+            setFolioCounter={setFolioCounter}
+          />
+        )}
       </div>
 
       <StorageToast />

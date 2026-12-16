@@ -8,9 +8,9 @@ import autoTable from "jspdf-autotable";
 import type { Quote } from "../types/quote";
 import { CATALOG_BLOCKS } from "../types/catalog";
 import { fmtUSD, fmtMXN, toMXN } from "./currencyUtils";
-import { calculateTotals, groupItemsByBloque } from "./quoteUtils";
+import { calculateTotals, groupItemsByBloque, buildQuoteTerms } from "./quoteUtils";
 import { LOGO_DGH_BASE64 } from "../assets/logoBase64";
-import { EMPRESA } from "../data/companyData";
+import { EMPRESA, emisorLines } from "../data/companyData";
 
 // Colores corporativos
 const COLOR_DARK = "#1e293b";
@@ -52,28 +52,9 @@ export function generateQuotePDF(quote: Quote): void {
   const itemsByBloque = groupItemsByBloque(quote.items);
   const factorMult = 1 + (quote.factorUtilidad ?? 0) / 100;
 
-  // ── Helper: add page footer ──────────────────────────────
-  function addFooter() {
-    const footerY = pageH - 10;
-    doc.setFontSize(8);
-    doc.setTextColor(...hexToRgb(COLOR_GRAY));
-    doc.text(
-      `Cotización ${quote.folio} — ${EMPRESA.nombre}`,
-      margin,
-      footerY
-    );
-    doc.text(
-      `Página ${(doc as any).internal.getNumberOfPages()}`,
-      pageW - margin,
-      footerY,
-      { align: "right" }
-    );
-  }
-
   // ── Helper: check page break ─────────────────────────────
   function checkPageBreak(needed: number) {
     if (y + needed > pageH - 20) {
-      addFooter();
       doc.addPage();
       y = margin;
     }
@@ -91,6 +72,21 @@ export function generateQuotePDF(quote: Quote): void {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(30, 41, 59);
     doc.text("DGH", margin, y + 12);
+  }
+
+  // Datos del emisor (junto al logo)
+  {
+    const ex = margin + 26;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...hexToRgb(COLOR_DARK));
+    doc.text(EMPRESA.nombre, ex, y + 5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...hexToRgb(COLOR_GRAY));
+    emisorLines().forEach((line, i) => {
+      doc.text(line, ex, y + 9.5 + i * 3.6);
+    });
   }
 
   // Title right-aligned
@@ -230,15 +226,15 @@ export function generateQuotePDF(quote: Quote): void {
     checkPageBreak(30);
 
     const headerColor = BLOCK_HEADER_COLORS[bloque] || [30, 41, 59];
-    const isEquipos = bloque === "Equipos";
-    const puLabel = isEquipos ? "P.U. (USD)" : "P.U. (MXN)";
+    const monedas = new Set(items.map((it) => it.moneda));
+    const puLabel = monedas.size === 1 ? `P.U. (${[...monedas][0]})` : "P.U.";
 
     const tableBody = items.map((it, idx) => {
       // Show factored P.U. — factor is transparent to client.
       const basePU = it.precioUnitario * factorMult;
-      const displayPU = isEquipos ? fmtUSD(basePU) : fmtMXN(basePU);
+      const displayPU = it.moneda === "USD" ? fmtUSD(basePU) : fmtMXN(basePU);
       const importeMXN =
-        toMXN(it.cantidad * it.precioUnitario, bloque, quote.tipoCambio) *
+        toMXN(it.cantidad * it.precioUnitario, it.moneda, quote.tipoCambio) *
         factorMult;
       return [
         String(idx + 1),
@@ -412,27 +408,7 @@ export function generateQuotePDF(quote: Quote): void {
   doc.setFont("helvetica", "normal");
   doc.setTextColor(55, 65, 81);
 
-  const anticipoPct = quote.anticipoPct ?? 50;
-  const finiquitoPct = quote.finiquitoPct ?? 50;
-  const diasHabiles = quote.diasHabiles ?? 15;
-  const vigenciaDias = quote.vigenciaDias ?? 30;
-  const anticipo = totalFinal * (anticipoPct / 100);
-  const finiquito = totalFinal * (finiquitoPct / 100);
-
-  const terms = [
-    {
-      title: "Condiciones de Pago",
-      text: `${anticipoPct}% de anticipo (${fmtMXN(anticipo)}) al inicio de los trabajos y ${finiquitoPct}% de finiquito (${fmtMXN(finiquito)}) contra entrega de los trabajos terminados.`,
-    },
-    {
-      title: "Tiempo de Ejecución",
-      text: `El plazo estimado para la ejecución del proyecto es de ${diasHabiles} días hábiles a partir de la recepción del anticipo y la autorización formal para inicio de obra.`,
-    },
-    {
-      title: "Vigencia de la Cotización",
-      text: `La presente cotización tiene una vigencia de ${vigenciaDias} días naturales a partir de la fecha de emisión (${quote.fecha}). Transcurrido este plazo, los precios están sujetos a revisión.`,
-    },
-  ];
+  const terms = buildQuoteTerms(quote, totalFinal);
 
   terms.forEach((term, idx) => {
     checkPageBreak(16);
@@ -494,8 +470,22 @@ export function generateQuotePDF(quote: Quote): void {
     align: "center",
   });
 
-  // Footer
-  addFooter();
+  // Pie de página en TODAS las páginas (antes solo salía en algunas,
+  // porque los saltos de página de las tablas no lo agregaban).
+  const totalPages = (doc as any).internal.getNumberOfPages() as number;
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    const footerY = pageH - 10;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...hexToRgb(COLOR_GRAY));
+    doc.text(
+      `Cotización ${quote.folio} — ${EMPRESA.nombre} · Tel. ${EMPRESA.telefono} · ${EMPRESA.email}`,
+      margin,
+      footerY
+    );
+    doc.text(`Página ${p} de ${totalPages}`, pageW - margin, footerY, { align: "right" });
+  }
 
   // ══════════════════════════════════════════════════════════
   // GUARDAR PDF

@@ -13,12 +13,15 @@ import { useCallback, useEffect, useState } from "react";
 
 export type Theme = "light" | "dark";
 
-const STORAGE_KEY = "cotizador-mt-theme";
+const STORAGE_KEY = "cotizador-dgh-theme";
+/** Clave anterior: se sigue leyendo para no perder la preferencia guardada. */
+const LEGACY_KEY = "cotizador-mt-theme";
 
 function readInitialTheme(): Theme {
   if (typeof window === "undefined") return "light";
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored =
+      window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
     /* localStorage bloqueado: ignorar */

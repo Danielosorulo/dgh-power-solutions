@@ -1353,3 +1353,29 @@ a { color: inherit; text-decoration: none; }
   .pdf-shell { background: white; padding: 0; }
   .pdf-page { box-shadow: none; }
 }
+
+/* ---- Pantallas chicas (celular / tablet) ---- */
+@media (max-width: 1024px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .editor, .add-grid, .dash-grid { grid-template-columns: 1fr !important; }
+  .page { padding: 20px 18px 72px; }
+}
+@media (max-width: 760px) {
+  /* El menú lateral queda en modo iconos para dejar espacio al contenido */
+  .app { --sidebar-w: 64px !important; }
+  .app .sb-word,
+  .app .sb-section-title,
+  .app .sb-link span:not(.sb-icon-w),
+  .app .sb-badge,
+  .app .sb-user,
+  .app .sb-foot button { display: none; }
+  .app .sb-link { justify-content: center; padding: 9px; }
+  .app .sb-brand { justify-content: center; padding: 18px 8px; }
+  .kpi-grid, .type-grid { grid-template-columns: 1fr; }
+  .field-row { grid-template-columns: 1fr !important; }
+  .page { padding: 16px 12px 64px; }
+  .page-head { flex-wrap: wrap; align-items: start; }
+  .topbar { padding-left: 12px; padding-right: 12px; }
+  .hist-row { grid-template-columns: 1fr 1fr; row-gap: 4px; }
+  .pdf-page { max-width: 100%; }
+}

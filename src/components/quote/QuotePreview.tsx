@@ -13,8 +13,9 @@ import {
   groupItemsByBloque,
   exportQuoteJSON,
   exportQuoteCSV,
+  buildQuoteTerms,
 } from "../../utils/quoteUtils";
-import { EMPRESA } from "../../data/companyData";
+import { EMPRESA, emisorLines } from "../../data/companyData";
 import { thStyle, tdStyle } from "../shared/styles";
 import { IcoEye } from "../shared/Icons";
 
@@ -144,13 +145,32 @@ function CDCPreviewContent({
 
   return (
     <>
-      {/* Header */}
-      <div style={{ textAlign: "center", marginBottom: 24, borderBottom: "3px solid #1e293b", paddingBottom: 16 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: "#1e293b", margin: 0 }}>
-          COTIZACIÓN {quote.folio}
-        </h1>
-        <div style={{ fontSize: 14, color: "#64748b", marginTop: 4 }}>
-          Cotización
+      {/* Header: emisor a la izquierda, folio a la derecha */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 16,
+          flexWrap: "wrap",
+          marginBottom: 24,
+          borderBottom: "3px solid #1e293b",
+          paddingBottom: 16,
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#1e293b" }}>{EMPRESA.nombre}</div>
+          {emisorLines().map((l) => (
+            <div key={l} style={{ fontSize: 11, color: "#64748b", lineHeight: 1.5 }}>
+              {l}
+            </div>
+          ))}
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: "#1e293b", margin: 0 }}>COTIZACIÓN</h1>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", fontFamily: "monospace" }}>
+            {quote.folio}
+          </div>
         </div>
       </div>
 
@@ -169,11 +189,12 @@ function CDCPreviewContent({
       {CATALOG_BLOCKS.map((b) => {
         const items = itemsByBloque[b] || [];
         if (items.length === 0) return null;
-        const isEquipos = b === "Equipos";
+        const monedas = new Set(items.map((it) => it.moneda));
+        const unaMoneda = monedas.size === 1 ? [...monedas][0] : null;
         return (
           <div key={b} style={{ marginBottom: 20 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, color: BLOCK_COLORS[b], borderBottom: `2px solid ${BLOCK_COLORS[b]}`, paddingBottom: 4, marginBottom: 8 }}>
-              {b.toUpperCase()} {isEquipos && <span style={{ fontSize: 11, fontWeight: 400, color: "#64748b" }}>(P.U. en USD, importes en MXN)</span>}
+              {b.toUpperCase()} {monedas.has("USD") && <span style={{ fontSize: 11, fontWeight: 400, color: "#64748b" }}>(P.U. en USD convertido a MXN en importes)</span>}
             </h3>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
@@ -182,14 +203,14 @@ function CDCPreviewContent({
                   <th style={{ ...thStyle, textAlign: "left" }}>Concepto</th>
                   <th style={thStyle}>Unidad</th>
                   <th style={{ ...thStyle, textAlign: "center" }}>Cant.</th>
-                  <th style={{ ...thStyle, textAlign: "right" }}>P.U. {isEquipos ? "(USD)" : "(MXN)"}</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>P.U. {unaMoneda ? `(${unaMoneda})` : ""}</th>
                   <th style={{ ...thStyle, textAlign: "right" }}>Importe (MXN)</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((it, idx) => {
                   const displayPU = it.precioUnitario * factorMult;
-                  const importeMXN = toMXN(it.cantidad * it.precioUnitario, b, quote.tipoCambio) * factorMult;
+                  const importeMXN = toMXN(it.cantidad * it.precioUnitario, it.moneda, quote.tipoCambio) * factorMult;
                   return (
                     <tr key={it.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={tdStyle}>{idx + 1}</td>
@@ -197,7 +218,7 @@ function CDCPreviewContent({
                       <td style={{ ...tdStyle, textAlign: "center" }}>{it.unidad}</td>
                       <td style={{ ...tdStyle, textAlign: "center" }}>{it.cantidad}</td>
                       <td style={{ ...tdStyle, textAlign: "right", fontFamily: "monospace" }}>
-                        {isEquipos ? fmtUSD(displayPU) : fmtMXN(displayPU)}
+                        {it.moneda === "USD" ? fmtUSD(displayPU) : fmtMXN(displayPU)}
                       </td>
                       <td style={{ ...tdStyle, textAlign: "right", fontFamily: "monospace", fontWeight: 600 }}>
                         {fmtMXN(importeMXN)}
@@ -278,32 +299,21 @@ function CDCEconomicSummary({
 }
 
 function TermsAndConditions({ quote, totalAmount }: { quote: Quote; totalAmount: number }) {
-  const anticipoPct = quote.anticipoPct ?? 50;
-  const finiquitoPct = quote.finiquitoPct ?? 50;
-
+  const terms = buildQuoteTerms(quote, totalAmount);
   return (
     <div style={{ marginTop: 24, borderTop: "2px solid #2563eb", paddingTop: 16 }}>
       <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 12 }}>
         TÉRMINOS Y CONDICIONES
       </h3>
       <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.6 }}>
-        <p style={{ marginBottom: 8 }}>
-          <strong>1. Condiciones de Pago:</strong>{" "}
-          {anticipoPct}% de anticipo ({fmtMXN(totalAmount * anticipoPct / 100)}) al inicio
-          de los trabajos y {finiquitoPct}% de finiquito (
-          {fmtMXN(totalAmount * finiquitoPct / 100)}) contra entrega de los trabajos terminados.
-        </p>
-        <p style={{ marginBottom: 8 }}>
-          <strong>2. Tiempo de Ejecución:</strong>{" "}
-          El plazo estimado para la ejecución del proyecto es de {quote.diasHabiles ?? 15} días hábiles a
-          partir de la recepción del anticipo y la autorización formal para inicio de obra.
-        </p>
-        <p style={{ marginBottom: 8 }}>
-          <strong>3. Vigencia de la Cotización:</strong>{" "}
-          La presente cotización tiene una vigencia de {quote.vigenciaDias ?? 30} días naturales a partir
-          de la fecha de emisión ({quote.fecha}). Transcurrido este plazo, los precios están sujetos
-          a revisión.
-        </p>
+        {terms.map((t, i) => (
+          <p key={t.title} style={{ marginBottom: 8 }}>
+            <strong>
+              {i + 1}. {t.title}:
+            </strong>{" "}
+            {t.text}
+          </p>
+        ))}
       </div>
     </div>
   );
@@ -312,7 +322,8 @@ function TermsAndConditions({ quote, totalAmount }: { quote: Quote; totalAmount:
 function PreviewFooter({ quote }: { quote: Quote }) {
   return (
     <div style={{ marginTop: 24, fontSize: 11, color: "#94a3b8", textAlign: "center", borderTop: "1px solid #e2e8f0", paddingTop: 12 }}>
-      Cotización {quote.folio} | {EMPRESA.nombre} | Vigencia: {quote.vigenciaDias ?? 30} días | {quote.fecha}
+      Cotización {quote.folio} | {EMPRESA.nombre} | Tel. {EMPRESA.telefono} | {EMPRESA.email} | Vigencia:{" "}
+      {quote.vigenciaDias ?? 30} días | {quote.fecha}
     </div>
   );
 }

@@ -8,15 +8,16 @@ import { useEffect, useState } from "react";
 import { onStorageError, type StorageErrorEvent } from "../../utils/storage";
 
 const KEY_LABELS: Record<string, string> = {
-  "cotizador-mt-quotes": "el historial de cotizaciones",
-  "cotizador-mt-catalog": "el catálogo MT",
+  "cotizador-dgh-quotes": "el historial de cotizaciones",
+  "cotizador-dgh-catalog": "el catálogo",
+  "cotizador-dgh-folios": "el contador de folios",
 };
 
 function describe(e: StorageErrorEvent): string {
   const target = KEY_LABELS[e.key] ?? `la clave "${e.key}"`;
   switch (e.reason) {
     case "quota_exceeded":
-      return `No se pudo guardar ${target}: el almacenamiento del navegador está lleno (~5 MB). Exporta a JSON y borra cotizaciones antiguas para liberar espacio.`;
+      return `No se pudo guardar ${target}: el almacenamiento del navegador está lleno (~5 MB). Descarga un respaldo (Herramientas → Respaldo) y borra cotizaciones antiguas para liberar espacio.`;
     case "unavailable":
       return `No se pudo acceder al almacenamiento del navegador para ${target}. Verifica que no estés en modo privado.`;
     case "unknown":

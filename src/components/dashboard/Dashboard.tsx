@@ -5,6 +5,7 @@
 import type { Quote } from "../../types/quote";
 import { fmtMXN } from "../../utils/currencyUtils";
 import { calculateTotals, todayISO } from "../../utils/quoteUtils";
+import { getLastBackupAt, daysSinceBackup } from "../../utils/backup";
 import { IcoPlus, IcoHistory, IcoBolt, IcoCopy } from "../shared/Icons";
 import { ECMCalculatorCard } from "./ECMCalculatorCard";
 
@@ -45,6 +46,8 @@ export function Dashboard({
 }: DashboardProps) {
   const totalCotizado = quotes.reduce((sum, q) => sum + quoteTotal(q), 0);
   const recientes = [...quotes].slice(-5).reverse();
+  const diasRespaldo = daysSinceBackup(getLastBackupAt());
+  const pedirRespaldo = quotes.length > 0 && (diasRespaldo === null || diasRespaldo >= 14);
 
   return (
     <div className="page">
@@ -68,6 +71,23 @@ export function Dashboard({
             </button>
           </div>
         </div>
+
+        {pedirRespaldo && (
+          <div
+            role="status"
+            className="card card-pad"
+            style={{ marginBottom: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", borderColor: "var(--warn)" }}
+          >
+            <span style={{ fontSize: 13, flex: 1, minWidth: 220 }}>
+              {diasRespaldo === null
+                ? "Aún no has descargado un respaldo. Tus cotizaciones solo viven en este navegador."
+                : `Tu último respaldo fue hace ${diasRespaldo} días.`}
+            </span>
+            <button className="btn btn-secondary btn-sm" onClick={() => setView("backup")}>
+              Ir a Respaldo
+            </button>
+          </div>
+        )}
 
         {/* KPI grid */}
         <div className="kpi-grid">
@@ -94,7 +114,7 @@ export function Dashboard({
         </div>
 
         {/* Grid: recientes + acciones */}
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
+        <div className="dash-grid" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
           {/* Últimas cotizaciones */}
           <div className="card">
             <div className="card-head">
@@ -155,7 +175,7 @@ export function Dashboard({
             <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 4 }}>
               <QuickLink Icon={IcoBolt} label="Catálogo" onClick={() => setView("catalog")} />
               <QuickLink Icon={IcoHistory} label="Histórico completo" onClick={() => setView("history")} />
-              <QuickLink Icon={IcoCopy} label="Reporte de duplicados" onClick={() => setView("dedup")} />
+              <QuickLink Icon={IcoCopy} label="Respaldo" onClick={() => setView("backup")} />
             </div>
           </div>
         </div>
